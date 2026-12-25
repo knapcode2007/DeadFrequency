@@ -75,28 +75,25 @@ export const WEAPON_UNLOCK_PRICES: Record<string, number> = {
   'mk14-rifle': 900,
 };
 
-export const INITIAL_RESERVE_AMMO: [number, number, number, number, number] = [
+export const INITIAL_RESERVE_AMMO: [number, number, number, number] = [
   999, // Pistol infinite
   36,  // Shotgun shells
   160, // SMG 9mm
   40,  // Rifle 7.62mm
-  0,   // Forged slot
 ];
 
-export const MAX_RESERVE_AMMO: [number, number, number, number, number] = [
+export const MAX_RESERVE_AMMO: [number, number, number, number] = [
   999,
   72,
   320,
   80,
-  220,
 ];
 
-export const AMMO_DROP_AMOUNTS: [number, number, number, number, number] = [
+export const AMMO_DROP_AMOUNTS: [number, number, number, number] = [
   0,
   12,
   48,
   16,
-  28,
 ];
 
 export function getWeaponTraitLabel(w: WeaponSpec): string {

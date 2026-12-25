@@ -10,7 +10,6 @@ export interface LevelConfig {
   brutes: number;
   speedMultiplier: number;
   hazard: HazardType;
-  bonusScrap: number;
   hasBoss?: boolean;
 }
 
@@ -25,7 +24,6 @@ export const CAMPAIGN_LEVELS: LevelConfig[] = [
     brutes: 0,
     speedMultiplier: 0.96,
     hazard: 'none',
-    bonusScrap: 2,
   },
   {
     level: 2,
@@ -37,7 +35,6 @@ export const CAMPAIGN_LEVELS: LevelConfig[] = [
     brutes: 0,
     speedMultiplier: 1.0,
     hazard: 'none',
-    bonusScrap: 1,
   },
   {
     level: 3,
@@ -49,7 +46,6 @@ export const CAMPAIGN_LEVELS: LevelConfig[] = [
     brutes: 0,
     speedMultiplier: 1.04,
     hazard: 'blackout_flicker',
-    bonusScrap: 2,
   },
   {
     level: 4,
@@ -61,19 +57,17 @@ export const CAMPAIGN_LEVELS: LevelConfig[] = [
     brutes: 1,
     speedMultiplier: 1.05,
     hazard: 'none',
-    bonusScrap: 2,
   },
   {
     level: 5,
     codename: 'Supply Run',
     defaultMap: 'depot',
-    briefing: 'Flanking Runner packs converging around cargo stacks. Extra scrap cached.',
+    briefing: 'Flanking Runner packs converging around cargo stacks. High coin bounties cached.',
     walkers: 14,
     runners: 14,
     brutes: 1,
     speedMultiplier: 1.08,
     hazard: 'blackout_flicker',
-    bonusScrap: 3,
   },
   {
     level: 6,
@@ -85,7 +79,6 @@ export const CAMPAIGN_LEVELS: LevelConfig[] = [
     brutes: 2,
     speedMultiplier: 1.1,
     hazard: 'heavy_fog',
-    bonusScrap: 2,
   },
   {
     level: 7,
@@ -97,7 +90,6 @@ export const CAMPAIGN_LEVELS: LevelConfig[] = [
     brutes: 2,
     speedMultiplier: 1.12,
     hazard: 'none',
-    bonusScrap: 2,
   },
   {
     level: 8,
@@ -109,7 +101,6 @@ export const CAMPAIGN_LEVELS: LevelConfig[] = [
     brutes: 2,
     speedMultiplier: 1.18,
     hazard: 'blood_moon',
-    bonusScrap: 2,
   },
   {
     level: 9,
@@ -121,7 +112,6 @@ export const CAMPAIGN_LEVELS: LevelConfig[] = [
     brutes: 3,
     speedMultiplier: 1.22,
     hazard: 'heavy_fog',
-    bonusScrap: 3,
   },
   {
     level: 10,
@@ -133,7 +123,6 @@ export const CAMPAIGN_LEVELS: LevelConfig[] = [
     brutes: 1,
     speedMultiplier: 1.2,
     hazard: 'blood_moon',
-    bonusScrap: 3,
     hasBoss: true,
   },
 ];

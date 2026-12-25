@@ -14,7 +14,7 @@ export type MapId = 'downtown' | 'depot' | 'courtyard';
 
 export type DifficultyId = 'recruit' | 'tactical' | 'nightmare';
 
-export type WeaponModelKind = 'pistol' | 'shotgun' | 'smg' | 'rifle' | 'forged';
+export type WeaponModelKind = 'pistol' | 'shotgun' | 'smg' | 'rifle';
 
 export type HazardType = 'none' | 'blackout_flicker' | 'heavy_fog' | 'blood_moon';
 
@@ -28,7 +28,7 @@ export type WeaponSpecialEffect =
 
 export type ZombieKind = 'walker' | 'runner' | 'brute' | 'apex_boss';
 
-export type DropKind = 'ammo' | 'medkit' | 'flare' | 'scrap' | 'coin';
+export type DropKind = 'ammo' | 'medkit' | 'flare' | 'coin';
 
 export interface WeaponSpec {
   id: string;
@@ -46,7 +46,6 @@ export interface WeaponSpec {
   moveSpeedMultiplier?: number;
   pierceCount?: number;
   isStarter?: boolean;
-  componentsUsed?: [string, string];
 }
 
 export interface WaveTelemetry {
@@ -74,7 +73,6 @@ export type RadioEventType =
   | 'game_start'
   | 'wave_start'
   | 'low_hp'
-  | 'weapon_forged'
   | 'kill_streak'
   | 'brute_spawn';
 
@@ -83,11 +81,6 @@ export interface RadioMessage {
   timestamp: string;
   text: string;
   urgent?: boolean;
-}
-
-export interface ScrapItem {
-  name: string;
-  count: number;
 }
 
 export interface BossHudState {
@@ -132,7 +125,7 @@ export interface RadarSnapshot {
   flares: Array<{ x: number; y: number }>;
 }
 
-export type WeaponSlotIndex = 0 | 1 | 2 | 3 | 4;
+export type WeaponSlotIndex = 0 | 1 | 2 | 3;
 
 export interface HudSnapshot {
   screen: GameScreenState;
@@ -145,6 +138,7 @@ export interface HudSnapshot {
   levelBriefing: string;
   killTarget: number;
   killsThisLevel: number;
+  levelKillCoins: number;
   lastLevelCoinsBonus: number;
   boss: BossHudState | null;
   pointerLocked: boolean;
@@ -167,16 +161,14 @@ export interface HudSnapshot {
   dashCooldownRemaining: number;
   dashCooldownTotal: number;
   activeWeaponIndex: WeaponSlotIndex;
-  weapons: [WeaponSpec, WeaponSpec, WeaponSpec, WeaponSpec, WeaponSpec | null];
-  unlockedWeapons: [boolean, boolean, boolean, boolean, boolean];
-  ammoInMag: [number, number, number, number, number];
-  reserveAmmo: [number, number, number, number, number];
-  maxReserveAmmo: [number, number, number, number, number];
+  weapons: [WeaponSpec, WeaponSpec, WeaponSpec, WeaponSpec];
+  unlockedWeapons: [boolean, boolean, boolean, boolean];
+  ammoInMag: [number, number, number, number];
+  reserveAmmo: [number, number, number, number];
+  maxReserveAmmo: [number, number, number, number];
   isReloading: boolean;
   reloadProgress: number;
   pickupNotice: string | null;
-  scrapInventory: Record<string, number>;
-  forgedHistory: WeaponSpec[];
   killStreak: number;
   highScore: number;
   career: CareerStats;

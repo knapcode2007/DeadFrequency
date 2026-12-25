@@ -639,7 +639,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <strong className="text-[#FDBA74]">Click</strong> Fire
           </span>
           <span>
-            <strong className="text-[#FDBA74]">1–5 / Wheel</strong> Weapons
+            <strong className="text-[#FDBA74]">1–4 / Wheel</strong> Weapons
           </span>
           <span>
             <strong className="text-[#FDBA74]">R</strong> Reload

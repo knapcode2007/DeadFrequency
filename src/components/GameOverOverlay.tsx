@@ -1,5 +1,7 @@
 import React from 'react';
+import { Coins } from 'lucide-react';
 import { HudSnapshot } from '../types';
+import { CORE_WEAPONS } from '../game/weapons';
 
 interface GameOverOverlayProps {
   hud: HudSnapshot;
@@ -14,6 +16,10 @@ export const GameOverOverlay: React.FC<GameOverOverlayProps> = ({
 }) => {
   const accuracy =
     hud.shotsFired > 0 ? Math.round((hud.shotsHit / hud.shotsFired) * 100) : 0;
+
+  const unlockedCount = CORE_WEAPONS.filter(
+    (w, i) => i === 0 || hud.career.unlockedWeapons.includes(w.id)
+  ).length;
 
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#17110D]/88 p-6">
@@ -48,29 +54,16 @@ export const GameOverOverlay: React.FC<GameOverOverlayProps> = ({
           </div>
         </div>
 
-        <div className="mt-5">
-          <div className="text-xs font-mono text-[#A8988B] mb-2">
-            Forged Weapons Used ({hud.forgedHistory.length})
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 bg-[#221914] border border-[#3D2E25] rounded-sm px-4 py-3 font-mono text-xs tabular-nums">
+          <div className="flex items-center gap-2 text-[#FBBF24]">
+            <Coins className="w-4 h-4" />
+            <span>
+              Total Bank: <strong>{hud.coins.toLocaleString()} CR</strong>
+            </span>
           </div>
-          {hud.forgedHistory.length === 0 ? (
-            <p className="text-sm text-[#786557]">
-              Only the core 4 firearms were deployed this run.
-            </p>
-          ) : (
-            <ul className="space-y-1.5 max-h-32 overflow-y-auto custom-scrollbar">
-              {hud.forgedHistory.map((w) => (
-                <li
-                  key={w.id}
-                  className="flex items-center justify-between text-xs bg-[#221914] border border-[#3D2E25] rounded-sm px-3 py-1.5"
-                >
-                  <span className="font-medium text-[#F5EDE6]">{w.name}</span>
-                  <span className="font-mono text-[#A8988B]">
-                    {w.damage} DMG · {w.specialEffect.replace('_', ' ')}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="text-[#A8988B]">
+            Armory Unlocked: <strong className="text-[#F5EDE6]">{unlockedCount} / 4</strong>
+          </div>
         </div>
 
         <div className="mt-7 flex flex-wrap items-center justify-between gap-4">

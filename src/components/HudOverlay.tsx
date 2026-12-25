@@ -126,12 +126,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             const dx = (d.x - snap.playerX) * scale;
             const dy = (d.y - snap.playerY) * scale;
             if (dx * dx + dy * dy > r * r) continue;
-            ctx.fillStyle =
-              d.kind === 'coin'
-                ? '#FBBF24'
-                : d.kind === 'scrap'
-                  ? '#22D3EE'
-                  : '#FDBA74';
+            ctx.fillStyle = d.kind === 'coin' ? '#FBBF24' : '#FDBA74';
             ctx.fillRect(dx - 2, dy - 2, 4, 4);
           }
 
@@ -195,7 +190,6 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
     !hud.isReloading && activeAmmo === 0 && !activeWeapon.isStarter && activeReserve === 0;
   const isShotgun = activeWeapon.modelKind === 'shotgun';
 
-  const scrapEntries = Object.entries(hud.scrapInventory).filter(([, count]) => count > 0);
   const dashReady = hud.dashCooldownRemaining <= 0;
   const dashPct = dashReady
     ? 100
@@ -280,7 +274,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             </div>
           ) : isCompletelyOut ? (
             <div className="absolute mt-20 px-2.5 py-0.5 bg-[#17110D]/90 border border-[#EF4444] rounded text-[11px] font-mono font-bold text-[#EF4444]">
-              NO AMMO · SWITCH WEAPON [1–5]
+              NO AMMO · SWITCH WEAPON [1–4]
             </div>
           ) : isLowMag ? (
             <div className="absolute mt-20 px-2.5 py-0.5 bg-[#17110D]/88 border border-[#EF4444]/75 rounded text-[11px] font-mono font-bold text-[#FCA5A5] animate-pulse">
@@ -491,21 +485,8 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           </div>
         </div>
 
-        {/* Bottom-Right: Tactical Magazine Widget, Visual Cartridge Stack, 5-Slot Hotbar & Scrap */}
+        {/* Bottom-Right: Tactical Magazine Widget, Visual Cartridge Stack & 4-Slot Hotbar */}
         <div className="pointer-events-auto flex flex-col items-end gap-2 max-w-xl">
-          {scrapEntries.length > 0 && (
-            <div className="flex flex-wrap justify-end gap-1.5">
-              {scrapEntries.map(([name, count]) => (
-                <div
-                  key={name}
-                  className="bg-[#17110D]/90 border border-[#3D2E25] rounded-sm px-2 py-0.5 text-[11px] font-mono text-[#22D3EE] tabular-nums"
-                >
-                  {name} ×{count}
-                </div>
-              ))}
-            </div>
-          )}
-
           <div className="bg-[#17110D]/92 border border-[#3D2E25] rounded-md p-3.5">
             {/* Active Weapon + Oversized Magazine Readout */}
             <div className="flex items-start justify-between gap-6 pb-2.5 border-b border-[#2E221B]">
@@ -595,9 +576,9 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
               </div>
             )}
 
-            {/* 5-Slot Weapon Hotbar */}
-            <div className="grid grid-cols-5 gap-1.5">
-              {([0, 1, 2, 3, 4] as WeaponSlotIndex[]).map((slot) => {
+            {/* 4-Slot Weapon Hotbar */}
+            <div className="grid grid-cols-4 gap-1.5">
+              {([0, 1, 2, 3] as WeaponSlotIndex[]).map((slot) => {
                 const wep = hud.weapons[slot];
                 const isUnlocked = hud.unlockedWeapons[slot];
                 const isSelected = hud.activeWeaponIndex === slot;
@@ -607,17 +588,13 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                 const recommendAlt = isCompletelyOut && !isSelected && hasAnyAmmo;
 
                 const shortLabel =
-                  slot === 4
-                    ? wep
-                      ? wep.name
-                      : 'Forge'
-                    : slot === 0
-                      ? 'Pistol'
-                      : slot === 1
-                        ? 'Shotgun'
-                        : slot === 2
-                          ? 'SMG'
-                          : 'Rifle';
+                  slot === 0
+                    ? 'Pistol'
+                    : slot === 1
+                      ? 'Shotgun'
+                      : slot === 2
+                        ? 'SMG'
+                        : 'Rifle';
 
                 return (
                   <button
@@ -625,7 +602,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                     type="button"
                     disabled={!wep || !isUnlocked}
                     onClick={() => onSwitchWeapon(slot)}
-                    className={`px-2 py-1.5 text-left font-mono rounded-sm border transition-colors min-w-20 ${
+                    className={`px-2.5 py-1.5 text-left font-mono rounded-sm border transition-colors min-w-22 ${
                       !wep || !isUnlocked
                         ? 'bg-[#120D0A] border-[#261C16] text-[#574236] cursor-not-allowed'
                         : isSelected

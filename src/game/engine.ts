@@ -25,7 +25,6 @@ import {
   WeaponSpec,
   ZombieKind,
 } from '../types';
-import { SCRAP_CATALOG } from '../services/geminiService';
 import {
   DEFAULT_FRESH_PROFILE,
   DEFAULT_PLAYER_SETTINGS,
@@ -195,7 +194,6 @@ interface DropItem {
   kind: DropKind;
   x: number;
   y: number;
-  scrapName?: string;
   coinValue?: number;
   bobPhase: number;
   life: number;
@@ -392,6 +390,7 @@ export class GameEngine {
   private levelBriefing = getLevelConfig(1).briefing;
   private killTarget = 12;
   private killsThisLevel = 0;
+  private levelKillCoins = 0;
   private lastLevelCoinsBonus = 0;
   private pickupNotice: string | null = null;
   private pickupNoticeTimer = 0;
@@ -425,23 +424,21 @@ export class GameEngine {
     flares: 2,
   };
 
-  // Weapons & Ammo (4 core guns + slot 5 AI forged)
-  private weapons: [WeaponSpec, WeaponSpec, WeaponSpec, WeaponSpec, WeaponSpec | null] = [
+  // Weapons & Ammo (4 core firearms)
+  private weapons: [WeaponSpec, WeaponSpec, WeaponSpec, WeaponSpec] = [
     CORE_WEAPONS[0],
     CORE_WEAPONS[1],
     CORE_WEAPONS[2],
     CORE_WEAPONS[3],
-    null,
   ];
   private activeWeaponIndex: WeaponSlotIndex = 0;
-  private ammoInMag: [number, number, number, number, number] = [
+  private ammoInMag: [number, number, number, number] = [
     CORE_WEAPONS[0].magSize,
     CORE_WEAPONS[1].magSize,
     CORE_WEAPONS[2].magSize,
     CORE_WEAPONS[3].magSize,
-    0,
   ];
-  private reserveAmmo: [number, number, number, number, number] = [...INITIAL_RESERVE_AMMO];
+  private reserveAmmo: [number, number, number, number] = [...INITIAL_RESERVE_AMMO];
   private fireCooldown = 0;
   private isReloading = false;
   private reloadTimer = 0;
@@ -457,9 +454,7 @@ export class GameEngine {
   private hitmarkerTimer = 0;
   private damagePulse = 0;
 
-  // Inventory & Progression
-  private scrapInventory: Record<string, number> = {};
-  private forgedHistory: WeaponSpec[] = [];
+  // Progression
   private score = 0;
   private totalKills = 0;
   private killStreak = 0;
@@ -479,7 +474,7 @@ export class GameEngine {
   private campAnchorX = WORLD_W / 2;
   private campAnchorY = WORLD_H / 2;
   private campCheckTimer = 0;
-  private weaponUsageCount: [number, number, number, number, number] = [0, 0, 0, 0, 0];
+  private weaponUsageCount: [number, number, number, number] = [0, 0, 0, 0];
 
   // Dynamic entities
   private nextId = 1;
@@ -820,7 +815,6 @@ export class GameEngine {
   }
 
   public isWeaponSlotUnlocked(slot: WeaponSlotIndex): boolean {
-    if (slot === 4) return Boolean(this.weapons[4]);
     if (slot === 0) return true;
     const wep = CORE_WEAPONS[slot];
     return this.career.unlockedWeapons.includes(wep.id);
@@ -1324,11 +1318,11 @@ export class GameEngine {
       CORE_WEAPONS[1],
       CORE_WEAPONS[2],
       CORE_WEAPONS[3],
-      null,
     ];
     this.activeWeaponIndex = this.isWeaponSlotUnlocked(opts.startingWeaponIndex)
       ? opts.startingWeaponIndex
       : 0;
+    this.levelKillCoins = 0;
     this.lastLevelCoinsBonus = 0;
     this.pickupNotice = null;
     this.pickupNoticeTimer = 0;
@@ -1337,12 +1331,9 @@ export class GameEngine {
       CORE_WEAPONS[1].magSize,
       CORE_WEAPONS[2].magSize,
       CORE_WEAPONS[3].magSize,
-      0,
     ];
     this.reserveAmmo = [...INITIAL_RESERVE_AMMO];
 
-    this.scrapInventory = {};
-    this.forgedHistory = [];
     this.score = 0;
     this.totalKills = 0;
     this.totalShotsFired = 0;
@@ -1365,7 +1356,7 @@ export class GameEngine {
   }
 
   public retryCurrentLevel(): void {
-    const startSlot = (this.activeWeaponIndex < 4 ? this.activeWeaponIndex : 0) as 0 | 1 | 2 | 3;
+    const startSlot = this.activeWeaponIndex;
     this.launchLevel({
       level: this.levelNumber,
       mapId: this.mapId,
@@ -1392,9 +1383,6 @@ export class GameEngine {
     this.reserveAmmo[1] = Math.min(MAX_RESERVE_AMMO[1], Math.max(this.reserveAmmo[1], 24));
     this.reserveAmmo[2] = Math.min(MAX_RESERVE_AMMO[2], Math.max(this.reserveAmmo[2], 112));
     this.reserveAmmo[3] = Math.min(MAX_RESERVE_AMMO[3], Math.max(this.reserveAmmo[3], 28));
-    if (this.weapons[4]) {
-      this.reserveAmmo[4] = Math.min(MAX_RESERVE_AMMO[4], this.reserveAmmo[4] + this.weapons[4].magSize);
-    }
 
     this.beginLevel(nextLevel, plan, false);
 
@@ -1439,14 +1427,12 @@ export class GameEngine {
     this.hitmarkerTimer = 0;
     this.damagePulse = 0;
     this.killsThisLevel = 0;
+    this.levelKillCoins = 0;
 
     if (!isFreshLaunch) {
       // Top off magazines cleanly at mission start
       for (let i = 0; i < 4; i++) {
         this.ammoInMag[i] = CORE_WEAPONS[i].magSize;
-      }
-      if (this.weapons[4]) {
-        this.ammoInMag[4] = this.weapons[4].magSize;
       }
     }
 
@@ -1477,7 +1463,7 @@ export class GameEngine {
 
   private syncActiveWeaponVisuals(): void {
     const wep = this.weapons[this.activeWeaponIndex] || CORE_WEAPONS[0];
-    const kind = wep.modelKind || 'forged';
+    const kind = wep.modelKind || 'pistol';
     this.fpsWeaponRig.setActiveWeapon(kind, wep.projectileColor, wep.specialEffect);
     this.playerRig.weaponBarrelMat.color.set(wep.projectileColor);
     this.playerRig.weaponBarrelMat.emissive.set(wep.projectileColor);
@@ -1513,46 +1499,6 @@ export class GameEngine {
     this.emitHud();
   }
 
-  public equipForgedWeapon(weapon: WeaponSpec): void {
-    if (!weapon.componentsUsed) return;
-    for (const comp of weapon.componentsUsed) {
-      if (this.scrapInventory[comp] && this.scrapInventory[comp] > 0) {
-        this.scrapInventory[comp] -= 1;
-        if (this.scrapInventory[comp] <= 0) {
-          delete this.scrapInventory[comp];
-        }
-      }
-    }
-
-    const forgedSpec: WeaponSpec = { ...weapon, modelKind: 'forged' };
-    this.weapons = [
-      this.weapons[0],
-      this.weapons[1],
-      this.weapons[2],
-      this.weapons[3],
-      forgedSpec,
-    ];
-    this.ammoInMag[4] = forgedSpec.magSize;
-    this.reserveAmmo[4] = Math.min(
-      MAX_RESERVE_AMMO[4],
-      Math.max(this.reserveAmmo[4], forgedSpec.magSize * 3)
-    );
-    this.activeWeaponIndex = 4;
-    this.isReloading = false;
-    this.reloadTimer = 0;
-    this.forgedHistory = [forgedSpec, ...this.forgedHistory];
-
-    this.syncActiveWeaponVisuals();
-    this.emitHud();
-
-    this.callbacks.onRadioEvent({
-      event: 'weapon_forged',
-      wave: this.levelNumber,
-      healthPercent: (this.player.hp / this.player.maxHp) * 100,
-      weaponName: forgedSpec.name,
-    });
-  }
-
   public switchWeapon(index: WeaponSlotIndex): void {
     if (this.screen !== 'PLAYING') return;
     if (!this.isWeaponSlotUnlocked(index)) return;
@@ -1569,7 +1515,7 @@ export class GameEngine {
 
   private cycleWeapon(dir: 1 | -1): void {
     if (this.screen !== 'PLAYING') return;
-    const available: WeaponSlotIndex[] = ([0, 1, 2, 3, 4] as WeaponSlotIndex[]).filter((slot) =>
+    const available: WeaponSlotIndex[] = ([0, 1, 2, 3] as WeaponSlotIndex[]).filter((slot) =>
       this.isWeaponSlotUnlocked(slot)
     );
     if (available.length <= 1) return;
@@ -1611,7 +1557,7 @@ export class GameEngine {
     this.campAnchorX = this.player.x;
     this.campAnchorY = this.player.y;
     this.campCheckTimer = 0;
-    this.weaponUsageCount = [0, 0, 0, 0, 0];
+    this.weaponUsageCount = [0, 0, 0, 0];
   }
 
   // Input handlers
@@ -1777,8 +1723,6 @@ export class GameEngine {
       this.switchWeapon(2);
     } else if (code === 'Digit4') {
       this.switchWeapon(3);
-    } else if (code === 'Digit5') {
-      this.switchWeapon(4);
     }
   }
 
@@ -2480,7 +2424,7 @@ export class GameEngine {
     this.spawnShellCasing();
     this.addShake(weapon.modelKind === 'shotgun' ? 0.28 : 0.16, this.player.angle + Math.PI);
     soundEngine.playCoreShot(
-      weapon.modelKind || 'forged',
+      weapon.modelKind || 'pistol',
       weapon.damage,
       weapon.specialEffect,
       weapon.projectilesPerShot
@@ -2891,7 +2835,9 @@ export class GameEngine {
 
     const baseCoins =
       z.kind === 'apex_boss' ? 300 : z.kind === 'brute' ? 40 : z.kind === 'runner' ? 15 : 10;
-    this.career.coins += Math.round(baseCoins * diff.scoreMult);
+    const bountyCoins = Math.round(baseCoins * diff.scoreMult);
+    this.career.coins += bountyCoins;
+    this.levelKillCoins += bountyCoins;
 
     this.career.totalKills += 1;
     if (this.score > this.career.highScore) {
@@ -2912,26 +2858,35 @@ export class GameEngine {
       });
     }
 
-    if (z.kind === 'brute' || z.kind === 'apex_boss') {
-      this.spawnDrop('scrap', z.x, z.y);
-      this.spawnDrop('coin', z.x - 18, z.y - 12, 25);
+    if (z.kind === 'apex_boss') {
+      const bossStash = Math.round(300 * diff.scoreMult);
+      this.spawnDrop('coin', z.x - 18, z.y - 12, bossStash);
+      if (Math.random() < Math.min(0.95, 0.75 * diff.dropRateMult)) {
+        this.spawnDrop(Math.random() < 0.5 ? 'medkit' : 'ammo', z.x + 18, z.y + 8);
+      }
+    } else if (z.kind === 'brute') {
+      const bruteStash = Math.round(75 * diff.scoreMult);
+      this.spawnDrop('coin', z.x - 18, z.y - 12, bruteStash);
       if (Math.random() < Math.min(0.95, 0.65 * diff.dropRateMult)) {
         this.spawnDrop(Math.random() < 0.5 ? 'medkit' : 'ammo', z.x + 18, z.y + 8);
       }
     } else {
       const rate = diff.dropRateMult;
       const roll = Math.random();
-      if (roll < 0.15 * rate) {
-        this.spawnDrop('scrap', z.x, z.y);
-      } else if (roll < 0.30 * rate) {
-        this.spawnDrop('ammo', z.x, z.y);
-      } else if (roll < 0.37 * rate) {
-        this.spawnDrop('medkit', z.x, z.y);
-      } else if (roll < 0.42 * rate) {
-        this.spawnDrop('flare', z.x, z.y);
-      }
-      if (Math.random() < 0.3 * rate) {
-        this.spawnDrop('coin', z.x + 14, z.y - 10, 15);
+      const coinDropVal = Math.round((15 + Math.floor(Math.random() * 11)) * diff.scoreMult);
+      if (roll < 0.2 * rate) {
+        this.spawnDrop('coin', z.x, z.y, coinDropVal);
+      } else {
+        if (roll < 0.34 * rate) {
+          this.spawnDrop('ammo', z.x, z.y);
+        } else if (roll < 0.41 * rate) {
+          this.spawnDrop('medkit', z.x, z.y);
+        } else if (roll < 0.46 * rate) {
+          this.spawnDrop('flare', z.x, z.y);
+        }
+        if (Math.random() < 0.25 * rate) {
+          this.spawnDrop('coin', z.x + 14, z.y - 10, coinDropVal);
+        }
       }
     }
   }
@@ -2966,14 +2921,11 @@ export class GameEngine {
   }
 
   private spawnDrop(kind: DropKind, x: number, y: number, coinValue?: number): void {
-    const scrapName =
-      kind === 'scrap'
-        ? SCRAP_CATALOG[Math.floor(Math.random() * SCRAP_CATALOG.length)]
-        : undefined;
     const clampedX = Math.min(WORLD_W - 32, Math.max(32, x));
     const clampedY = Math.min(WORLD_H - 32, Math.max(32, y));
+    const resolvedCoinVal = kind === 'coin' ? coinValue ?? 15 : undefined;
 
-    const group = createDropGroup(kind);
+    const group = createDropGroup(kind, (resolvedCoinVal ?? 0) >= 75);
     group.position.set(toWorldX(clampedX), 0, toWorldZ(clampedY));
     this.scene.add(group);
 
@@ -2982,8 +2934,7 @@ export class GameEngine {
       kind,
       x: clampedX,
       y: clampedY,
-      scrapName,
-      coinValue: kind === 'coin' ? coinValue ?? 15 : undefined,
+      coinValue: resolvedCoinVal,
       bobPhase: Math.random() * Math.PI * 2,
       life: 28,
       group,
@@ -3272,8 +3223,9 @@ export class GameEngine {
         if (d.kind === 'coin') {
           const val = d.coinValue ?? 15;
           this.career.coins += val;
+          this.levelKillCoins += val;
           this.saveCareer();
-          this.showPickupNotice(`+${val} CR`);
+          this.showPickupNotice(val >= 75 ? `+${val} CR STASH` : `+${val} CR`);
           soundEngine.playCoinPickup();
         } else if (d.kind === 'ammo') {
           let totalGained = 0;
@@ -3286,7 +3238,7 @@ export class GameEngine {
             );
             totalGained += this.reserveAmmo[activeSlot] - prev;
           }
-          for (const slot of [1, 2, 3, 4] as WeaponSlotIndex[]) {
+          for (const slot of [1, 2, 3] as WeaponSlotIndex[]) {
             if (!this.weapons[slot] || slot === activeSlot || !this.isWeaponSlotUnlocked(slot)) {
               continue;
             }
@@ -3306,10 +3258,6 @@ export class GameEngine {
           this.player.flares = Math.min(6, this.player.flares + 1);
           this.showPickupNotice('+1 FLARE');
           soundEngine.playPickup('flare');
-        } else if (d.kind === 'scrap' && d.scrapName) {
-          this.scrapInventory[d.scrapName] = (this.scrapInventory[d.scrapName] || 0) + 1;
-          this.showPickupNotice(`+1 ${d.scrapName}`);
-          soundEngine.playPickup('scrap');
         } else {
           soundEngine.playPickup(d.kind);
         }
@@ -3320,11 +3268,9 @@ export class GameEngine {
           toWorldZ(d.y),
           d.kind === 'coin'
             ? 0xfbbf24
-            : d.kind === 'scrap'
-              ? 0x22d3ee
-              : d.kind === 'medkit'
-                ? 0x10b981
-                : 0xfdba74,
+            : d.kind === 'medkit'
+              ? 0x10b981
+              : 0xfdba74,
           8,
           4.5
         );
@@ -3450,16 +3396,6 @@ export class GameEngine {
   }
 
   private completeLevel(): void {
-    const cfg = getLevelConfig(this.levelNumber);
-    const totalScrapCount = Object.values(this.scrapInventory).reduce((sum, n) => sum + n, 0);
-    if (totalScrapCount < cfg.bonusScrap) {
-      const needed = cfg.bonusScrap - totalScrapCount;
-      for (let i = 0; i < needed; i++) {
-        const name = SCRAP_CATALOG[Math.floor(Math.random() * SCRAP_CATALOG.length)];
-        this.scrapInventory[name] = (this.scrapInventory[name] || 0) + 1;
-      }
-    }
-
     const accuracyPercent =
       this.waveShotsFired > 0
         ? Math.round((this.waveShotsHit / this.waveShotsFired) * 100)
@@ -3475,7 +3411,7 @@ export class GameEngine {
 
     let favIdx: WeaponSlotIndex = 0;
     let bestUsage = -1;
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 4; i++) {
       if (this.weapons[i] && this.weaponUsageCount[i] > bestUsage) {
         bestUsage = this.weaponUsageCount[i];
         favIdx = i as WeaponSlotIndex;
@@ -3602,6 +3538,7 @@ export class GameEngine {
       levelBriefing: this.levelBriefing,
       killTarget: this.killTarget,
       killsThisLevel: this.killsThisLevel,
+      levelKillCoins: this.levelKillCoins,
       lastLevelCoinsBonus: this.lastLevelCoinsBonus,
       boss: this.getBossHudState(),
       pointerLocked: this.pointerLocked,
@@ -3629,23 +3566,19 @@ export class GameEngine {
         this.weapons[1],
         this.weapons[2],
         this.weapons[3],
-        this.weapons[4],
       ],
       unlockedWeapons: [
         true,
         this.isWeaponSlotUnlocked(1),
         this.isWeaponSlotUnlocked(2),
         this.isWeaponSlotUnlocked(3),
-        Boolean(this.weapons[4]),
       ],
-      ammoInMag: [...this.ammoInMag] as [number, number, number, number, number],
-      reserveAmmo: [...this.reserveAmmo] as [number, number, number, number, number],
-      maxReserveAmmo: [...MAX_RESERVE_AMMO] as [number, number, number, number, number],
+      ammoInMag: [...this.ammoInMag] as [number, number, number, number],
+      reserveAmmo: [...this.reserveAmmo] as [number, number, number, number],
+      maxReserveAmmo: [...MAX_RESERVE_AMMO] as [number, number, number, number],
       isReloading: this.isReloading,
       reloadProgress,
       pickupNotice: this.pickupNotice,
-      scrapInventory: { ...this.scrapInventory },
-      forgedHistory: [...this.forgedHistory],
       killStreak: this.killStreak,
       highScore: this.career.highScore,
       career: this.getCareerSnapshot(),

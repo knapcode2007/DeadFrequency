@@ -771,8 +771,6 @@ export interface FpsWeaponRig {
   gunGroup: THREE.Group;
   magazineGroup: THREE.Group;
   coilMat: THREE.MeshStandardMaterial;
-  effectHaloMesh: THREE.Mesh;
-  effectHaloMat: THREE.MeshBasicMaterial;
   muzzleFlashGroup: THREE.Group;
   muzzleLight: THREE.PointLight;
   setActiveWeapon: (modelKind: WeaponModelKind, colorHex: string, effect: WeaponSpecialEffect) => void;
@@ -903,28 +901,7 @@ export function createFpsWeaponRig(textures: PbrTextureBundle): FpsWeaponRig {
   rGrip.rotation.x = 0.22;
   rifleGroup.add(rBody, rBarrel, rBrake, rScope, rLens, rGrip);
 
-  // 5. Forged Weapon silhouette (improvised chassis + 3 glowing coils)
-  const forgedGroup = new THREE.Group();
-  const fRec = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.11, 0.44), gunmetalMat);
-  const fRail = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.024, 0.38), polymerMat);
-  fRail.position.set(0, 0.066, -0.02);
-  const fBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.28, 12), gunmetalMat);
-  fBarrel.rotation.x = Math.PI * 0.5;
-  fBarrel.position.set(0, 0.022, -0.34);
-  const fMuzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.06, 12), polymerMat);
-  fMuzzle.rotation.x = Math.PI * 0.5;
-  fMuzzle.position.set(0, 0.022, -0.49);
-  for (let i = 0; i < 3; i++) {
-    const coil = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.028, 0.044), coilMat);
-    coil.position.set(0, 0.024, -0.12 - i * 0.085);
-    forgedGroup.add(coil);
-  }
-  const fGrip = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.15, 0.072), polymerMat);
-  fGrip.position.set(0, -0.11, 0.12);
-  fGrip.rotation.x = 0.22;
-  forgedGroup.add(fRec, fRail, fBarrel, fMuzzle, fGrip);
-
-  gunGroup.add(pistolGroup, shotgunGroup, smgGroup, rifleGroup, forgedGroup);
+  gunGroup.add(pistolGroup, shotgunGroup, smgGroup, rifleGroup);
 
   // Removable Magazine Group (shared reload drop animation)
   const magazineGroup = new THREE.Group();
@@ -934,22 +911,6 @@ export function createFpsWeaponRig(textures: PbrTextureBundle): FpsWeaponRig {
   magMesh.rotation.x = -0.1;
   magazineGroup.add(magMesh);
   gunGroup.add(magazineGroup);
-
-  // Effect halo around barrel (for forged special effects)
-  const effectHaloMat = new THREE.MeshBasicMaterial({
-    color: 0x22d3ee,
-    transparent: true,
-    opacity: 0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  const effectHaloMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.048, 0.048, 0.26, 12, 1, true),
-    effectHaloMat
-  );
-  effectHaloMesh.rotation.x = Math.PI * 0.5;
-  effectHaloMesh.position.set(0, 0.022, -0.32);
-  gunGroup.add(effectHaloMesh);
 
   // Muzzle flash sprite + dynamic light
   const muzzleFlashGroup = new THREE.Group();
@@ -980,7 +941,6 @@ export function createFpsWeaponRig(textures: PbrTextureBundle): FpsWeaponRig {
     shotgun: shotgunGroup,
     smg: smgGroup,
     rifle: rifleGroup,
-    forged: forgedGroup,
   };
 
   const muzzleZ: Record<WeaponModelKind, number> = {
@@ -988,7 +948,6 @@ export function createFpsWeaponRig(textures: PbrTextureBundle): FpsWeaponRig {
     shotgun: -0.71,
     smg: -0.45,
     rifle: -0.8,
-    forged: -0.55,
   };
 
   const setActiveWeapon = (
@@ -1011,9 +970,6 @@ export function createFpsWeaponRig(textures: PbrTextureBundle): FpsWeaponRig {
     coilMat.color.copy(col);
     coilMat.emissive.copy(col);
     coilMat.emissiveIntensity = effect === 'none' ? 1.1 : 2.1;
-
-    effectHaloMat.color.copy(col);
-    effectHaloMat.opacity = modelKind === 'forged' && effect !== 'none' ? 0.24 : 0;
   };
 
   setActiveWeapon('pistol', '#FDBA74', 'none');
@@ -1023,15 +979,13 @@ export function createFpsWeaponRig(textures: PbrTextureBundle): FpsWeaponRig {
     gunGroup,
     magazineGroup,
     coilMat,
-    effectHaloMesh,
-    effectHaloMat,
     muzzleFlashGroup,
     muzzleLight,
     setActiveWeapon,
   };
 }
 
-export function createDropGroup(kind: DropKind): THREE.Group {
+export function createDropGroup(kind: DropKind, isCoinStash = false): THREE.Group {
   const group = new THREE.Group();
 
   if (kind === 'ammo') {
@@ -1087,45 +1041,42 @@ export function createDropGroup(kind: DropKind): THREE.Group {
     tip.rotation.z = Math.PI * 0.5;
     tip.position.set(0.24, 0.14, 0);
     group.add(stick, tip);
-  } else if (kind === 'coin') {
-    const coinMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.26, 0.26, 0.07, 18),
-      new THREE.MeshStandardMaterial({
-        color: 0xfbbf24,
-        emissive: 0xd97706,
-        emissiveIntensity: 1.25,
-        roughness: 0.22,
-        metalness: 0.92,
-      })
-    );
-    coinMesh.rotation.x = Math.PI * 0.5;
-    coinMesh.position.y = 0.42;
-    group.add(coinMesh);
   } else {
-    const crystal = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.28, 0),
-      new THREE.MeshStandardMaterial({
-        color: 0x22d3ee,
-        emissive: 0x06b6d4,
-        emissiveIntensity: 1.6,
-        roughness: 0.2,
-        metalness: 0.8,
-      })
-    );
-    crystal.position.y = 0.42;
-    group.add(crystal);
+    const coinMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: 0xd97706,
+      emissiveIntensity: isCoinStash ? 1.6 : 1.25,
+      roughness: 0.2,
+      metalness: 0.94,
+    });
+    if (isCoinStash) {
+      const offsets: Array<[number, number, number]> = [
+        [0, 0.36, 0],
+        [-0.14, 0.44, 0.08],
+        [0.14, 0.42, -0.08],
+      ];
+      for (const [ox, oy, oz] of offsets) {
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.08, 18), coinMat);
+        disc.rotation.x = Math.PI * 0.42;
+        disc.position.set(ox, oy, oz);
+        group.add(disc);
+      }
+    } else {
+      const coinMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.07, 18), coinMat);
+      coinMesh.rotation.x = Math.PI * 0.5;
+      coinMesh.position.y = 0.42;
+      group.add(coinMesh);
+    }
   }
 
   const beaconColor =
-    kind === 'scrap'
-      ? 0x22d3ee
-      : kind === 'medkit'
-        ? 0x10b981
-        : kind === 'flare'
-          ? 0xef4444
-          : kind === 'coin'
-            ? 0xfbbf24
-            : 0xfdba74;
+    kind === 'medkit'
+      ? 0x10b981
+      : kind === 'flare'
+        ? 0xef4444
+        : kind === 'coin'
+          ? 0xfbbf24
+          : 0xfdba74;
   const ringGeo = new THREE.RingGeometry(0.45, 0.56, 20);
   ringGeo.rotateX(-Math.PI * 0.5);
   const ring = new THREE.Mesh(

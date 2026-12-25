@@ -70,11 +70,11 @@ class SoundEngine {
   }
 
   public playShot(damage: number, effect: WeaponSpecialEffect, projectiles: number): void {
-    this.playCoreShot('forged', damage, effect, projectiles);
+    this.playCoreShot('pistol', damage, effect, projectiles);
   }
 
   public playCoreShot(
-    profile: 'pistol' | 'shotgun' | 'smg' | 'rifle' | 'forged',
+    profile: 'pistol' | 'shotgun' | 'smg' | 'rifle',
     damage: number,
     effect: WeaponSpecialEffect,
     projectiles: number
@@ -409,7 +409,7 @@ class SoundEngine {
     const now = ctx.currentTime;
 
     const freq =
-      kind === 'medkit' ? 660 : kind === 'scrap' ? 580 : kind === 'flare' ? 740 : 480;
+      kind === 'medkit' ? 660 : kind === 'coin' ? 880 : kind === 'flare' ? 740 : 480;
 
     const osc = ctx.createOscillator();
     osc.type = 'sine';

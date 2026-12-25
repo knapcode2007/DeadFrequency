@@ -25,7 +25,6 @@ import {
   RadioMessage,
   ViewMode,
   WeaponSlotIndex,
-  WeaponSpec,
 } from './types';
 import { menuMusic, soundEngine } from './utils/audio';
 import { AuthScreen } from './components/AuthScreen';
@@ -46,6 +45,7 @@ const INITIAL_HUD: HudSnapshot = {
   levelBriefing: getLevelConfig(1).briefing,
   killTarget: 12,
   killsThisLevel: 0,
+  levelKillCoins: 0,
   lastLevelCoinsBonus: 0,
   boss: null,
   pointerLocked: false,
@@ -73,23 +73,19 @@ const INITIAL_HUD: HudSnapshot = {
     CORE_WEAPONS[1],
     CORE_WEAPONS[2],
     CORE_WEAPONS[3],
-    null,
   ],
-  unlockedWeapons: [true, false, false, false, false],
+  unlockedWeapons: [true, false, false, false],
   ammoInMag: [
     CORE_WEAPONS[0].magSize,
     CORE_WEAPONS[1].magSize,
     CORE_WEAPONS[2].magSize,
     CORE_WEAPONS[3].magSize,
-    0,
   ],
   reserveAmmo: [...INITIAL_RESERVE_AMMO],
   maxReserveAmmo: [...MAX_RESERVE_AMMO],
   isReloading: false,
   reloadProgress: 0,
   pickupNotice: null,
-  scrapInventory: {},
-  forgedHistory: [],
   killStreak: 0,
   highScore: 0,
   career: {
@@ -663,10 +659,6 @@ export default function App() {
     engineRef.current?.switchWeapon(idx);
   };
 
-  const handleEquipForged = (weapon: WeaponSpec) => {
-    engineRef.current?.equipForgedWeapon(weapon);
-  };
-
   const handleDeployNextLevel = () => {
     engineRef.current?.deployNextLevel();
   };
@@ -1115,7 +1107,6 @@ export default function App() {
       {hud.screen === 'LEVEL_CLEAR' && (
         <IntermissionDrawer
           hud={hud}
-          onEquipForged={handleEquipForged}
           onPurchaseWeapon={handlePurchaseWeapon}
           onDeployNextLevel={handleDeployNextLevel}
           onSaveAndQuit={handleQuitToDashboard}
