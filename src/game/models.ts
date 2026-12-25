@@ -416,37 +416,47 @@ export interface PlayerMeshRig {
   muzzleAnchor: THREE.Object3D;
   weaponBarrelMat: THREE.MeshStandardMaterial;
   reloadRing: THREE.Mesh;
+  aimLaser: THREE.Group;
+  aimLaserBeam: THREE.Mesh;
+  aimLaserDot: THREE.Mesh;
 }
 
 export function createPlayerGroup(textures: PbrTextureBundle): PlayerMeshRig {
   const root = new THREE.Group();
 
   const jacketMat = new THREE.MeshStandardMaterial({
-    color: 0x2f251e,
-    roughness: 0.85,
-    metalness: 0.1,
+    color: 0x4b3b30,
+    roughness: 0.78,
+    metalness: 0.12,
   });
   const vestMat = new THREE.MeshStandardMaterial({
-    color: 0x1c1714,
-    roughness: 0.72,
-    metalness: 0.22,
+    color: 0x2a231e,
+    roughness: 0.66,
+    metalness: 0.25,
+  });
+  const shoulderHighlightMat = new THREE.MeshStandardMaterial({
+    color: 0x6b5342,
+    emissive: 0x3b2414,
+    emissiveIntensity: 0.35,
+    roughness: 0.55,
+    metalness: 0.25,
   });
   const skinMat = new THREE.MeshStandardMaterial({
-    color: 0xa67c63,
-    roughness: 0.68,
+    color: 0xc29378,
+    roughness: 0.64,
     metalness: 0.05,
   });
   const gunMat = new THREE.MeshStandardMaterial({
     map: textures.gunmetal.map,
     normalMap: textures.gunmetal.normalMap,
     roughnessMap: textures.gunmetal.roughnessMap,
-    roughness: 0.38,
-    metalness: 0.82,
+    roughness: 0.34,
+    metalness: 0.84,
   });
   const weaponBarrelMat = new THREE.MeshStandardMaterial({
     color: 0xfdba74,
     emissive: 0xfb923c,
-    emissiveIntensity: 0.55,
+    emissiveIntensity: 0.85,
     roughness: 0.3,
     metalness: 0.7,
   });
@@ -474,11 +484,25 @@ export function createPlayerGroup(textures: PbrTextureBundle): PlayerMeshRig {
   vest.position.y = 1.12;
   root.add(vest);
 
+  // Top-facing shoulder pads + tactical shoulder beacon for crisp overhead silhouette
+  const padGeo = new THREE.BoxGeometry(0.22, 0.1, 0.32);
+  const leftPad = new THREE.Mesh(padGeo, shoulderHighlightMat);
+  leftPad.position.set(-0.24, 1.41, 0);
+  const rightPad = new THREE.Mesh(padGeo, shoulderHighlightMat);
+  rightPad.position.set(0.24, 1.41, 0);
+  const shoulderLamp = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.055, 0.12, 10),
+    new THREE.MeshBasicMaterial({ color: 0xfdba74 })
+  );
+  shoulderLamp.rotation.x = Math.PI * 0.5;
+  shoulderLamp.position.set(0.26, 1.47, 0.14);
+  root.add(leftPad, rightPad, shoulderLamp);
+
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 12), skinMat);
   head.position.y = 1.62;
   root.add(head);
 
-  const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.25, 0.14, 12), jacketMat);
+  const hood = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.25, 0.14, 12), shoulderHighlightMat);
   hood.position.set(0, 1.48, -0.02);
   root.add(hood);
 
@@ -505,6 +529,33 @@ export function createPlayerGroup(textures: PbrTextureBundle): PlayerMeshRig {
   muzzleAnchor.position.set(0.16, 1.24, 0.96);
   root.add(muzzleAnchor);
 
+  // Top-Down tactical laser sight line extending along aim vector from muzzle
+  const aimLaser = new THREE.Group();
+  aimLaser.position.set(0.16, 1.24, 0.96);
+  const laserGeo = new THREE.CylinderGeometry(0.018, 0.018, 1, 6);
+  laserGeo.rotateX(Math.PI * 0.5);
+  laserGeo.translate(0, 0, 0.5);
+  const laserMat = new THREE.MeshBasicMaterial({
+    color: 0xfb923c,
+    transparent: true,
+    opacity: 0.58,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const aimLaserBeam = new THREE.Mesh(laserGeo, laserMat);
+  const aimLaserDot = new THREE.Mesh(
+    new THREE.SphereGeometry(0.075, 8, 8),
+    new THREE.MeshBasicMaterial({
+      color: 0xfdba74,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  aimLaser.add(aimLaserBeam, aimLaserDot);
+  root.add(aimLaser);
+
   const ringGeo = new THREE.RingGeometry(0.95, 1.12, 32);
   ringGeo.rotateX(-Math.PI * 0.5);
   const ringMat = new THREE.MeshBasicMaterial({
@@ -520,6 +571,9 @@ export function createPlayerGroup(textures: PbrTextureBundle): PlayerMeshRig {
 
   enableShadows(root, true, true);
   reloadRing.castShadow = false;
+  shoulderLamp.castShadow = false;
+  aimLaserBeam.castShadow = false;
+  aimLaserDot.castShadow = false;
 
   return {
     root,
@@ -528,6 +582,9 @@ export function createPlayerGroup(textures: PbrTextureBundle): PlayerMeshRig {
     muzzleAnchor,
     weaponBarrelMat,
     reloadRing,
+    aimLaser,
+    aimLaserBeam,
+    aimLaserDot,
   };
 }
 
@@ -554,19 +611,19 @@ export function createZombieGroup(kind: ZombieKind): ZombieRig {
   const scale = isBoss ? 1.85 : kind === 'brute' ? 1.38 : kind === 'runner' ? 0.9 : 1.0;
 
   const skinColor = isBoss
-    ? 0x2f1f22
+    ? 0x452b30
     : kind === 'brute'
-      ? 0x3b4d3e
+      ? 0x4d6b53
       : kind === 'runner'
-        ? 0x6b4540
-        : 0x5c645a;
+        ? 0x8d5750
+        : 0x768274;
   const clothColor = isBoss
-    ? 0x1a0c0d
+    ? 0x2a1417
     : kind === 'brute'
-      ? 0x1b3a2f
+      ? 0x254f3f
       : kind === 'runner'
-        ? 0x581c1c
-        : 0x33302d;
+        ? 0x782323
+        : 0x46413c;
   const eyeColor = isBoss
     ? 0xff2e2e
     : kind === 'brute'
@@ -577,17 +634,17 @@ export function createZombieGroup(kind: ZombieKind): ZombieRig {
 
   const skinMat = new THREE.MeshStandardMaterial({
     color: skinColor,
-    roughness: 0.56,
+    roughness: 0.54,
     metalness: 0.08,
   });
   const clothMat = new THREE.MeshStandardMaterial({
     color: clothColor,
-    roughness: 0.88,
-    metalness: 0.05,
+    roughness: 0.84,
+    metalness: 0.06,
   });
   const armorMat = new THREE.MeshStandardMaterial({
-    color: isBoss ? 0x241d1c : 0x2b3630,
-    roughness: 0.42,
+    color: isBoss ? 0x3b2d2b : 0x3b4d44,
+    roughness: 0.4,
     metalness: 0.78,
   });
   const eyeMat = new THREE.MeshBasicMaterial({ color: eyeColor });
@@ -673,14 +730,24 @@ export function createZombieGroup(kind: ZombieKind): ZombieRig {
     headGroup.add(helm);
   }
 
-  const eyeGeo = new THREE.SphereGeometry(0.036 * scale, 8, 8);
+  const eyeGeo = new THREE.SphereGeometry(0.048 * scale, 8, 8);
   const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
-  leftEye.position.set(-0.075 * scale, 0.04 * scale, 0.165 * scale);
+  leftEye.position.set(-0.078 * scale, 0.065 * scale, 0.165 * scale);
   headGroup.add(leftEye);
 
   const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
-  rightEye.position.set(0.075 * scale, 0.04 * scale, 0.165 * scale);
+  rightEye.position.set(0.078 * scale, 0.065 * scale, 0.165 * scale);
   headGroup.add(rightEye);
+
+  // Subtle top-visible accent ridge for Brute / Boss overhead distinction
+  if (kind === 'brute' || isBoss) {
+    const crownBeacon = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14 * scale, 0.05 * scale, 0.16 * scale),
+      eyeMat
+    );
+    crownBeacon.position.set(0, 0.19 * scale, 0.02 * scale);
+    headGroup.add(crownBeacon);
+  }
 
   const armW = (isBoss ? 0.24 : kind === 'brute' ? 0.2 : 0.14) * scale;
   const upperGeo = new THREE.BoxGeometry(armW, armW, 0.36 * scale);
@@ -987,40 +1054,54 @@ export function createFpsWeaponRig(textures: PbrTextureBundle): FpsWeaponRig {
 
 export function createDropGroup(kind: DropKind, isCoinStash = false): THREE.Group {
   const group = new THREE.Group();
+  const boostedMats: Array<{ mat: THREE.MeshStandardMaterial; baseEmissive: number }> = [];
+  let beaconMat: THREE.MeshBasicMaterial | null = null;
 
   if (kind === 'ammo') {
     const crate = new THREE.Mesh(
       new THREE.BoxGeometry(0.54, 0.36, 0.42),
-      new THREE.MeshStandardMaterial({ color: 0x3b2f24, roughness: 0.72, metalness: 0.35 })
-    );
-    crate.position.y = 0.2;
-    const band = new THREE.Mesh(
-      new THREE.BoxGeometry(0.56, 0.1, 0.14),
       new THREE.MeshStandardMaterial({
-        color: 0xfdba74,
-        emissive: 0xfb923c,
-        emissiveIntensity: 0.95,
-        roughness: 0.3,
-        metalness: 0.7,
+        color: 0x4b3a2c,
+        emissive: 0x7c2d12,
+        emissiveIntensity: 0.28,
+        roughness: 0.65,
+        metalness: 0.38,
       })
     );
+    boostedMats.push({ mat: crate.material, baseEmissive: 0.28 });
+    crate.position.y = 0.2;
+    const bandMat = new THREE.MeshStandardMaterial({
+      color: 0xfdba74,
+      emissive: 0xfb923c,
+      emissiveIntensity: 1.05,
+      roughness: 0.28,
+      metalness: 0.72,
+    });
+    boostedMats.push({ mat: bandMat, baseEmissive: 1.05 });
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.11, 0.16), bandMat);
     band.position.y = 0.34;
     group.add(crate, band);
   } else if (kind === 'medkit') {
-    const box = new THREE.Mesh(
-      new THREE.BoxGeometry(0.56, 0.26, 0.44),
-      new THREE.MeshStandardMaterial({ color: 0xe7dfd7, roughness: 0.45, metalness: 0.1 })
-    );
+    const boxMat = new THREE.MeshStandardMaterial({
+      color: 0xf2ebe4,
+      emissive: 0x3f3730,
+      emissiveIntensity: 0.22,
+      roughness: 0.42,
+      metalness: 0.1,
+    });
+    boostedMats.push({ mat: boxMat, baseEmissive: 0.22 });
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.26, 0.44), boxMat);
     box.position.y = 0.16;
     const crossMat = new THREE.MeshStandardMaterial({
       color: 0xef4444,
       emissive: 0xef4444,
-      emissiveIntensity: 0.9,
-      roughness: 0.35,
+      emissiveIntensity: 1.05,
+      roughness: 0.32,
     });
-    const crossA = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.04, 0.28), crossMat);
+    boostedMats.push({ mat: crossMat, baseEmissive: 1.05 });
+    const crossA = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.05, 0.3), crossMat);
     crossA.position.y = 0.3;
-    const crossB = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.04, 0.1), crossMat);
+    const crossB = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.11), crossMat);
     crossB.position.y = 0.3;
     group.add(box, crossA, crossB);
   } else if (kind === 'flare') {
@@ -1030,25 +1111,26 @@ export function createDropGroup(kind: DropKind, isCoinStash = false): THREE.Grou
     );
     stick.rotation.z = Math.PI * 0.5;
     stick.position.y = 0.14;
-    const tip = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.085, 0.085, 0.14, 10),
-      new THREE.MeshStandardMaterial({
-        color: 0xfdba74,
-        emissive: 0xef4444,
-        emissiveIntensity: 1.5,
-      })
-    );
+    const tipMat = new THREE.MeshStandardMaterial({
+      color: 0xfdba74,
+      emissive: 0xef4444,
+      emissiveIntensity: 1.5,
+    });
+    boostedMats.push({ mat: tipMat, baseEmissive: 1.5 });
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.14, 10), tipMat);
     tip.rotation.z = Math.PI * 0.5;
     tip.position.set(0.24, 0.14, 0);
     group.add(stick, tip);
   } else {
+    const baseCoinEmissive = isCoinStash ? 1.65 : 1.35;
     const coinMat = new THREE.MeshStandardMaterial({
       color: 0xfbbf24,
-      emissive: 0xd97706,
-      emissiveIntensity: isCoinStash ? 1.6 : 1.25,
+      emissive: 0xf59e0b,
+      emissiveIntensity: baseCoinEmissive,
       roughness: 0.2,
       metalness: 0.94,
     });
+    boostedMats.push({ mat: coinMat, baseEmissive: baseCoinEmissive });
     if (isCoinStash) {
       const offsets: Array<[number, number, number]> = [
         [0, 0.36, 0],
@@ -1077,19 +1159,20 @@ export function createDropGroup(kind: DropKind, isCoinStash = false): THREE.Grou
         : kind === 'coin'
           ? 0xfbbf24
           : 0xfdba74;
-  const ringGeo = new THREE.RingGeometry(0.45, 0.56, 20);
+  const ringGeo = new THREE.RingGeometry(0.45, 0.58, 20);
   ringGeo.rotateX(-Math.PI * 0.5);
-  const ring = new THREE.Mesh(
-    ringGeo,
-    new THREE.MeshBasicMaterial({
-      color: beaconColor,
-      transparent: true,
-      opacity: 0.55,
-      side: THREE.DoubleSide,
-    })
-  );
+  beaconMat = new THREE.MeshBasicMaterial({
+    color: beaconColor,
+    transparent: true,
+    opacity: 0.55,
+    side: THREE.DoubleSide,
+  });
+  const ring = new THREE.Mesh(ringGeo, beaconMat);
   ring.position.y = 0.03;
   group.add(ring);
+
+  group.userData.boostedMats = boostedMats;
+  group.userData.beaconMat = beaconMat;
 
   enableShadows(group, true, false);
   ring.castShadow = false;

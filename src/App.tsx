@@ -51,6 +51,7 @@ const INITIAL_HUD: HudSnapshot = {
   pointerLocked: false,
   sensitivity: 1.0,
   fpsFov: 72,
+  brightness: 1.0,
   hitmarkerActive: false,
   crosshairSpread: 1.8,
   hp: 100,
@@ -263,6 +264,7 @@ export default function App() {
         fpsFov: overrides?.fpsFov ?? h.fpsFov,
         graphicsQuality: overrides?.graphicsQuality ?? h.graphicsQuality,
         viewMode: overrides?.viewMode ?? h.viewMode,
+        brightness: overrides?.brightness ?? h.brightness,
       };
     },
     []
@@ -682,6 +684,10 @@ export default function App() {
     engineRef.current?.setFpsFov(val);
   };
 
+  const handleBrightnessChange = (val: number) => {
+    engineRef.current?.setBrightness(val);
+  };
+
   const handleQualityChange = (quality: GraphicsQuality) => {
     engineRef.current?.setGraphicsQuality(quality);
     commitCareerSettings({ graphicsQuality: quality });
@@ -1025,6 +1031,25 @@ export default function App() {
                     className="w-full accent-[#FB923C] cursor-pointer"
                   />
                 </div>
+              </div>
+
+              {/* Scene Brightness */}
+              <div>
+                <div className="flex items-center justify-between text-xs font-mono mb-1.5 tabular-nums">
+                  <span className="text-[#A8988B]">Brightness</span>
+                  <span className="text-[#FDBA74]">{hud.brightness.toFixed(2)}×</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.8}
+                  max={1.8}
+                  step={0.05}
+                  value={hud.brightness}
+                  onChange={(e) => handleBrightnessChange(parseFloat(e.target.value))}
+                  onPointerUp={() => commitCareerSettings()}
+                  onKeyUp={() => commitCareerSettings()}
+                  className="w-full accent-[#FB923C] cursor-pointer"
+                />
               </div>
 
               {/* Graphics Quality */}

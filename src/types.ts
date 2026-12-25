@@ -101,6 +101,7 @@ export interface PlayerSettings {
   fpsFov: number;
   graphicsQuality: GraphicsQuality;
   viewMode: ViewMode;
+  brightness?: number;
 }
 
 export interface CareerStats {
@@ -144,6 +145,7 @@ export interface HudSnapshot {
   pointerLocked: boolean;
   sensitivity: number;
   fpsFov: number;
+  brightness: number;
   hitmarkerActive: boolean;
   crosshairSpread: number;
   hp: number;

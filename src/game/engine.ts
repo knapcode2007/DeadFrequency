@@ -325,6 +325,8 @@ export class GameEngine {
   private fog: THREE.FogExp2;
   private hemiLight: THREE.HemisphereLight;
   private moonLight: THREE.DirectionalLight;
+  private topDownFillLight: THREE.DirectionalLight;
+  private playerHaloLight: THREE.PointLight;
   private bloodMoonOrb: THREE.Mesh;
   private flashlight: THREE.SpotLight;
   private flashlightTarget = new THREE.Object3D();
@@ -383,6 +385,7 @@ export class GameEngine {
   private pointerLocked = false;
   private sensitivity = 1.0;
   private fpsFov = FPS_FOV_DEG;
+  private brightness = DEFAULT_PLAYER_SETTINGS.brightness ?? 1.0;
   private intentionalUnlock = false;
   private difficulty: DifficultyId = 'tactical';
   private levelNumber = 1;
@@ -567,6 +570,13 @@ export class GameEngine {
     this.moonLight.position.set(-18, 32, -14);
     this.scene.add(this.moonLight);
 
+    this.topDownFillLight = new THREE.DirectionalLight(0xaec8ec, 0);
+    this.topDownFillLight.position.set(16, 38, 18);
+    this.scene.add(this.topDownFillLight);
+
+    this.playerHaloLight = new THREE.PointLight(0xffd7a8, 0, 22, 1.4);
+    this.scene.add(this.playerHaloLight);
+
     this.bloodMoonOrb = new THREE.Mesh(
       new THREE.SphereGeometry(2.6, 16, 16),
       new THREE.MeshBasicMaterial({ color: 0xdc2626, fog: false })
@@ -738,13 +748,19 @@ export class GameEngine {
         settings?.viewMode === 'fps' || settings?.viewMode === 'topdown'
           ? settings.viewMode
           : DEFAULT_PLAYER_SETTINGS.viewMode,
+      brightness:
+        typeof settings?.brightness === 'number'
+          ? Number(Math.min(1.8, Math.max(0.8, settings.brightness)).toFixed(2))
+          : DEFAULT_PLAYER_SETTINGS.brightness ?? 1.0,
     };
 
     this.career.settings = resolved;
     this.sensitivity = resolved.sensitivity;
     this.fpsFov = resolved.fpsFov;
+    this.brightness = resolved.brightness ?? 1.0;
     this.fpsCamera.fov = this.fpsFov;
     this.fpsCamera.updateProjectionMatrix();
+    this.updateExposure();
 
     if (this.graphicsQuality !== resolved.graphicsQuality) {
       this.graphicsQuality = resolved.graphicsQuality;
@@ -906,12 +922,13 @@ export class GameEngine {
     this.obstacles = def.obstacles;
     (this.scene.background as THREE.Color).setHex(def.bgHex);
     this.fog.color.setHex(def.bgHex);
-    this.fog.density = def.fogDensity;
-    this.hemiLight.color.setHex(def.hemiSkyHex);
-    this.hemiLight.groundColor.setHex(def.hemiGroundHex);
-    this.hemiLight.intensity = def.hemiIntensity;
-    this.moonLight.color.setHex(def.moonHex);
-    this.moonLight.intensity = def.moonIntensity;
+    const isTopDownActive = this.screen !== 'DASHBOARD' && this.viewMode === 'topdown';
+    this.fog.density = isTopDownActive ? def.fogDensity * 0.3 : def.fogDensity;
+    this.hemiLight.color.setHex(isTopDownActive ? 0x6b88b4 : def.hemiSkyHex);
+    this.hemiLight.groundColor.setHex(isTopDownActive ? 0x3b2616 : def.hemiGroundHex);
+    this.hemiLight.intensity = isTopDownActive ? 1.2 : def.hemiIntensity;
+    this.moonLight.color.setHex(isTopDownActive ? 0x8eb2e6 : def.moonHex);
+    this.moonLight.intensity = isTopDownActive ? 0.55 : def.moonIntensity;
   }
 
   private createTopDownReticle(): THREE.Group {
@@ -994,14 +1011,25 @@ export class GameEngine {
     return this.viewMode === 'fps' ? this.fpsCamera : this.topDownCamera;
   }
 
+  private updateExposure(): void {
+    const onDash = this.screen === 'DASHBOARD';
+    const baseExposure = onDash ? 1.25 : this.viewMode === 'topdown' ? 1.4 : 1.1;
+    this.renderer.toneMappingExposure = Number((baseExposure * this.brightness).toFixed(3));
+  }
+
   private syncCameraViewVisibility(): void {
     const onDash = this.screen === 'DASHBOARD';
     const isFps = !onDash && this.viewMode === 'fps';
     this.playerRig.root.visible = !onDash && !isFps;
+    this.playerRig.aimLaser.visible = !onDash && !isFps && this.screen === 'PLAYING';
     this.topDownReticle.visible = !onDash && !isFps && this.screen === 'PLAYING';
     this.fpsWeaponRig.root.visible = isFps;
     this.beamCone.visible = !onDash && !this.isSoftwareGl && this.graphicsQuality !== 'low';
-    this.flashlight.intensity = onDash ? 0 : this.flashlight.intensity;
+    if (onDash) {
+      this.flashlight.intensity = 0;
+      this.playerHaloLight.intensity = 0;
+    }
+    this.updateExposure();
     if (this.renderPass) {
       this.renderPass.camera = this.getActiveCamera();
     }
@@ -1162,6 +1190,8 @@ export class GameEngine {
     }
 
     this.syncCameraViewVisibility();
+    this.updateAtmosphereColors(1);
+    this.updateFlashlight();
 
     if (this.screen === 'PLAYING') {
       if (mode === 'fps') {
@@ -1192,6 +1222,15 @@ export class GameEngine {
     if (this.career.settings) {
       this.career.settings.fpsFov = this.fpsFov;
     }
+    this.emitHud();
+  }
+
+  public setBrightness(val: number): void {
+    this.brightness = Number(Math.min(1.8, Math.max(0.8, val)).toFixed(2));
+    if (this.career.settings) {
+      this.career.settings.brightness = this.brightness;
+    }
+    this.updateExposure();
     this.emitHud();
   }
 
@@ -1915,6 +1954,7 @@ export class GameEngine {
       );
       this.topDownCamera.lookAt(0, 1.4, 0);
       this.flashlight.intensity = 0;
+      this.playerHaloLight.intensity = 0;
       this.muzzlePointLight.intensity = 0;
       return;
     }
@@ -2102,12 +2142,14 @@ export class GameEngine {
     const mapDef = MAP_DEFINITIONS[this.mapId];
     const diff = DIFFICULTIES[this.difficulty];
     const onDash = this.screen === 'DASHBOARD';
+    const isTopDownActive = !onDash && this.viewMode === 'topdown';
     const isBloodMoon = !onDash && this.hazard === 'blood_moon';
     const isFog = !onDash && this.hazard === 'heavy_fog';
 
     const targetBg = isBloodMoon ? 0x1a0607 : mapDef.bgHex;
     const baseDensity = isFog ? 0.072 : isBloodMoon ? 0.048 : mapDef.fogDensity;
-    const targetDensity = onDash ? mapDef.fogDensity * 0.72 : baseDensity * diff.fogDensityMult;
+    const rawDensity = onDash ? mapDef.fogDensity * 0.72 : baseDensity * diff.fogDensityMult;
+    const targetDensity = isTopDownActive ? rawDensity * 0.3 : rawDensity;
     this.fog.density += (targetDensity - this.fog.density) * Math.min(1, dt * 3);
 
     _colScratch.setHex(targetBg);
@@ -2115,9 +2157,34 @@ export class GameEngine {
     this.fog.color.copy(this.scene.background as THREE.Color);
 
     this.bloodMoonOrb.visible = isBloodMoon;
-    this.moonLight.color.setHex(isBloodMoon ? 0x9e1b22 : mapDef.moonHex);
-    this.hemiLight.color.setHex(isBloodMoon ? 0x6b2228 : mapDef.hemiSkyHex);
-    this.hemiLight.intensity = onDash ? mapDef.hemiIntensity * 1.35 : mapDef.hemiIntensity;
+
+    if (onDash) {
+      this.moonLight.color.setHex(mapDef.moonHex);
+      this.moonLight.intensity = mapDef.moonIntensity * 1.25;
+      this.hemiLight.color.setHex(mapDef.hemiSkyHex);
+      this.hemiLight.groundColor.setHex(mapDef.hemiGroundHex);
+      this.hemiLight.intensity = mapDef.hemiIntensity * 1.35;
+      this.topDownFillLight.color.setHex(0x9ab8e4);
+      this.topDownFillLight.intensity = 0.45;
+      this.scene.environmentIntensity = 0.55;
+    } else if (isTopDownActive) {
+      this.moonLight.color.setHex(isBloodMoon ? 0xdc3842 : 0x8eb2e6);
+      this.moonLight.intensity = 0.55;
+      this.hemiLight.color.setHex(isBloodMoon ? 0x9b3a40 : 0x6b88b4);
+      this.hemiLight.groundColor.setHex(isBloodMoon ? 0x3a1812 : 0x3b2616);
+      this.hemiLight.intensity = isFog ? 1.05 : 1.2;
+      this.topDownFillLight.color.setHex(isBloodMoon ? 0xd46a5a : 0xaec8ec);
+      this.topDownFillLight.intensity = isFog ? 0.72 : 0.85;
+      this.scene.environmentIntensity = 0.72;
+    } else {
+      this.moonLight.color.setHex(isBloodMoon ? 0x9e1b22 : mapDef.moonHex);
+      this.moonLight.intensity = mapDef.moonIntensity;
+      this.hemiLight.color.setHex(isBloodMoon ? 0x6b2228 : mapDef.hemiSkyHex);
+      this.hemiLight.groundColor.setHex(mapDef.hemiGroundHex);
+      this.hemiLight.intensity = mapDef.hemiIntensity;
+      this.topDownFillLight.intensity = 0;
+      this.scene.environmentIntensity = 0.42;
+    }
 
     if (this.vignettePass) {
       this.vignettePass.uniforms.uDamagePulse.value = onDash ? 0 : this.damagePulse;
@@ -2195,6 +2262,71 @@ export class GameEngine {
     sp.mesh.visible = true;
   }
 
+  private computeAimLaserMeters(): number {
+    const dx = Math.cos(this.player.angle);
+    const dy = Math.sin(this.player.angle);
+    const ox = this.player.x + dx * 19.2;
+    const oy = this.player.y + dy * 19.2;
+    let maxDist = 230;
+
+    if (Math.abs(dx) > 1e-5) {
+      const tx1 = (8 - ox) / dx;
+      const tx2 = (WORLD_W - 8 - ox) / dx;
+      if (tx1 > 0 && tx1 < maxDist) maxDist = tx1;
+      if (tx2 > 0 && tx2 < maxDist) maxDist = tx2;
+    }
+    if (Math.abs(dy) > 1e-5) {
+      const ty1 = (8 - oy) / dy;
+      const ty2 = (WORLD_H - 8 - oy) / dy;
+      if (ty1 > 0 && ty1 < maxDist) maxDist = ty1;
+      if (ty2 > 0 && ty2 < maxDist) maxDist = ty2;
+    }
+
+    for (let i = 0; i < this.obstacles.length; i++) {
+      const obs = this.obstacles[i];
+      let tmin = 0;
+      let tmax = maxDist;
+
+      if (Math.abs(dx) < 1e-6) {
+        if (ox < obs.x || ox > obs.x + obs.w) continue;
+      } else {
+        const invX = 1 / dx;
+        let t1 = (obs.x - ox) * invX;
+        let t2 = (obs.x + obs.w - ox) * invX;
+        if (t1 > t2) {
+          const tmp = t1;
+          t1 = t2;
+          t2 = tmp;
+        }
+        tmin = Math.max(tmin, t1);
+        tmax = Math.min(tmax, t2);
+        if (tmin > tmax) continue;
+      }
+
+      if (Math.abs(dy) < 1e-6) {
+        if (oy < obs.y || oy > obs.y + obs.h) continue;
+      } else {
+        const invY = 1 / dy;
+        let t1 = (obs.y - oy) * invY;
+        let t2 = (obs.y + obs.h - oy) * invY;
+        if (t1 > t2) {
+          const tmp = t1;
+          t1 = t2;
+          t2 = tmp;
+        }
+        tmin = Math.max(tmin, t1);
+        tmax = Math.min(tmax, t2);
+        if (tmin > tmax) continue;
+      }
+
+      if (tmin > 0 && tmin < maxDist) {
+        maxDist = tmin;
+      }
+    }
+
+    return Math.max(0.35, maxDist * WORLD_SCALE);
+  }
+
   private syncPlayerRig(_dt: number): void {
     const wx = toWorldX(this.player.x);
     const wz = toWorldZ(this.player.y);
@@ -2204,6 +2336,14 @@ export class GameEngine {
     const swing = Math.sin(this.walkBobTime) * 0.55 * this.walkBobAmount;
     this.playerRig.leftLeg.rotation.x = swing;
     this.playerRig.rightLeg.rotation.x = -swing;
+
+    const showLaser = this.viewMode === 'topdown' && this.screen === 'PLAYING';
+    this.playerRig.aimLaser.visible = showLaser;
+    if (showLaser) {
+      const lenMeters = this.computeAimLaserMeters();
+      this.playerRig.aimLaserBeam.scale.z = lenMeters;
+      this.playerRig.aimLaserDot.position.z = lenMeters;
+    }
 
     if (this.isReloading) {
       this.playerRig.reloadRing.visible = true;
@@ -2286,7 +2426,15 @@ export class GameEngine {
       );
       this.beamCone.position.set(fx, fy - 0.08, fz);
       this.beamCone.lookAt(this.flashlightTarget.position);
+      this.beamCone.scale.set(1, 1, 1);
       this.beamConeMat.opacity = 0.022 * this.flickerDim;
+
+      this.flashlight.angle = Math.PI * 0.22;
+      this.flashlight.penumbra = 0.55;
+      this.flashlight.distance = (isFog ? 26 : 46) * diff.flashlightRangeMult;
+      this.flashlight.intensity = (isFog ? 90 : 122) * this.flickerDim;
+      this.flashlight.shadow.camera.far = 44;
+      this.playerHaloLight.intensity = 0;
     } else {
       const fx = px + dirX * 0.55;
       const fy = 1.32;
@@ -2295,11 +2443,19 @@ export class GameEngine {
       this.flashlightTarget.position.set(fx + dirX * 18, 0.15, fz + dirZ * 18);
       this.beamCone.position.set(fx, fy, fz);
       this.beamCone.lookAt(this.flashlightTarget.position);
-      this.beamConeMat.opacity = 0.052 * this.flickerDim;
-    }
+      this.beamCone.scale.set(1.38, 1.38, 1.12);
+      this.beamConeMat.opacity = 0.068 * this.flickerDim;
 
-    this.flashlight.distance = (isFog ? 26 : 46) * diff.flashlightRangeMult;
-    this.flashlight.intensity = (isFog ? 90 : 122) * this.flickerDim;
+      this.flashlight.angle = Math.PI * 0.22 * 1.4;
+      this.flashlight.penumbra = 0.62;
+      this.flashlight.distance = (isFog ? 34 : 58) * diff.flashlightRangeMult;
+      this.flashlight.intensity = (isFog ? 150 : 210) * this.flickerDim;
+      this.flashlight.shadow.camera.far = 58;
+
+      this.playerHaloLight.position.set(px, 5.5, pz);
+      this.playerHaloLight.intensity =
+        this.screen === 'PLAYING' ? (isFog ? 18 : 24) : this.screen === 'DASHBOARD' ? 0 : 14;
+    }
 
     if (this.muzzleFlashTimer > 0) {
       this.muzzlePointLight.position.set(px + dirX * 1.1, 1.35, pz + dirZ * 1.1);
@@ -2926,6 +3082,7 @@ export class GameEngine {
     const resolvedCoinVal = kind === 'coin' ? coinValue ?? 15 : undefined;
 
     const group = createDropGroup(kind, (resolvedCoinVal ?? 0) >= 75);
+    this.applyDropViewBrightness(group);
     group.position.set(toWorldX(clampedX), 0, toWorldZ(clampedY));
     this.scene.add(group);
 
@@ -2939,6 +3096,23 @@ export class GameEngine {
       life: 28,
       group,
     });
+  }
+
+  private applyDropViewBrightness(group: THREE.Group): void {
+    const isTopDown = this.viewMode === 'topdown';
+    const boosted = group.userData.boostedMats as
+      | Array<{ mat: THREE.MeshStandardMaterial; baseEmissive: number }>
+      | undefined;
+    if (boosted) {
+      const mult = isTopDown ? 1.85 : 1.0;
+      for (let i = 0; i < boosted.length; i++) {
+        boosted[i].mat.emissiveIntensity = boosted[i].baseEmissive * mult;
+      }
+    }
+    const beaconMat = group.userData.beaconMat as THREE.MeshBasicMaterial | undefined;
+    if (beaconMat) {
+      beaconMat.opacity = isTopDown ? 0.85 : 0.55;
+    }
   }
 
   private updateFlares(dt: number): void {
@@ -3149,6 +3323,9 @@ export class GameEngine {
         } else if (z.burnTimer > 0) {
           mat.emissive.setHex(0xea580c);
           mat.emissiveIntensity = 0.55;
+        } else if (this.viewMode === 'topdown') {
+          mat.emissive.copy(mat.color);
+          mat.emissiveIntensity = 0.22;
         } else {
           mat.emissive.setHex(0x000000);
           mat.emissiveIntensity = 0;
@@ -3217,6 +3394,7 @@ export class GameEngine {
 
       d.group.rotation.y += dt * 1.4;
       d.group.position.y = Math.sin(d.bobPhase) * 0.08;
+      this.applyDropViewBrightness(d.group);
 
       const dist = Math.hypot(this.player.x - d.x, this.player.y - d.y);
       if (dist <= PLAYER_RADIUS + 20) {
@@ -3544,6 +3722,7 @@ export class GameEngine {
       pointerLocked: this.pointerLocked,
       sensitivity: this.sensitivity,
       fpsFov: this.fpsFov,
+      brightness: this.brightness,
       hitmarkerActive: this.hitmarkerTimer > 0,
       crosshairSpread: Number((activeWep.spreadDegrees + this.recoilKick * 12).toFixed(1)),
       hp: Math.ceil(this.player.hp),

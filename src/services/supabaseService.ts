@@ -36,6 +36,7 @@ export const DEFAULT_PLAYER_SETTINGS: PlayerSettings = {
   fpsFov: 72,
   graphicsQuality: 'medium',
   viewMode: 'topdown',
+  brightness: 1.0,
 };
 
 export const DEFAULT_FRESH_PROFILE = {
